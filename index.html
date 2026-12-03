@@ -410,6 +410,7 @@
   .fin .daysum div{display:flex;justify-content:space-between}.fin .daysum .p{font-size:18px;color:var(--green);border-top:2px solid var(--line);padding-top:6px}
   .fin .daysum .p.loss{color:var(--red)}
   #mReports .modal.wide{max-width:1400px}
+  .kpis.revkpi{grid-template-columns:minmax(0,420px);margin-top:4px}
   /* ===== Monitoring mode: this page only shows the sales (the register itself is the desktop app) ===== */
   body.monitor aside#cats, body.monitor main, body.monitor footer, body.monitor #btnSplit, body.monitor #btnOrders,
   body.monitor #btnManage, body.monitor #btnReports, body.monitor #prepBadge { display:none !important }
@@ -752,24 +753,20 @@
         From <input type="date" id="dFrom"> to <input type="date" id="dTo">
         <button class="btn btn-green btn-sm" id="btnApplyRange">Show</button>
       </div>
-      <div class="kpis">
-        <div class="kpi"><small>Revenue</small><b id="kRev">—</b></div>
-        <div class="kpi"><small>Orders</small><b id="kTx">—</b></div>
-        <div class="kpi"><small>Items sold</small><b id="kUnits">—</b></div>
-        <div class="kpi"><small>Avg. order</small><b id="kAvg">—</b></div>
-        <div class="kpi"><small>🥩 Bowls served</small><b id="kBowls">—</b></div>
-      </div>
       <div class="subtabs" id="reportTabs">
         <button data-rtab="overview" class="on">📈 Overview</button>
         <button data-rtab="best">🏆 Best Sellers</button>
         <button data-rtab="orders">🧾 All Orders</button>
         <button data-rtab="profit">📅 Daily bowls &amp; profit</button>
-        <button data-rtab="past">📝 Past days &amp; day costs</button>
         <button data-rtab="money">💵 Money check</button>
         <button data-rtab="roi">💹 ROI</button>
       </div>
 
       <div id="paneOverview">
+        <div class="kpis revkpi">
+          <div class="kpi"><small>Revenue</small><b id="kRev">—</b></div>
+          <div style="display:none"><b id="kTx"></b><b id="kUnits"></b><b id="kAvg"></b><b id="kBowls"></b></div>
+        </div>
         <h4 class="section-title">💳 By payment method</h4>
         <div class="paysum" id="paySum"></div>
         <h4 class="section-title">📆 Daily summary</h4>
@@ -2298,7 +2295,9 @@ async function loadReports(){
   const [from, to] = rangeBounds(salesRange);
   try {
     const r = await api('getSales', { from: from ? from.toISOString() : '', to: to ? to.toISOString() : '' }, 'GET');
-    sales = r.orders || []; FinUI.setAllDays(r.allDays);
+    // Voided sales (Status = Voided in the Google Sheet) are left out of everything on this page.
+    sales = (r.orders || []).filter(o => !/^void|^cancel/i.test(String(o.status || '').trim()));
+    FinUI.setAllDays(r.allDays);
     if (r.truncated) toast('Showing the latest 5,000 orders. Pick a shorter date range to see older ones.');
     renderReports();
   } catch (e) { if (e.code !== 'AUTH') toast('Could not load sales: ' + e.message, true); }
