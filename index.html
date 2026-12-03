@@ -1453,7 +1453,9 @@ const FinUI = (() => {
     db.orders = (sales || []).map(o => { const ts = o.ts || new Date().toISOString();
       return { id:o.id, no:o.orderNo, ts, date:dayKey(ts), customer:o.customer || '', lines:parseSummary(o.items), total:+o.total || 0,
         subtotal:o.subtotal ?? o.total, discPct:o.discPct || 0, discount:o.discount || 0, received:o.paid, change:o.change, method:o.method, ref:o.reference || '',
-        status:o.status, completedAt:o.completedAt || '' }; });
+        status:o.status, completedAt:o.completedAt || '', lineCosts:o.lineCosts || '' }; });
+    db.orders.forEach(o => { const parts = String(o.lineCosts || '').split('|').map(x => x.trim());   // meal cost of each item when it was sold
+      o.lines.forEach((l, i) => { if (parts[i] !== undefined && parts[i] !== '' && !isNaN(+parts[i])) l.cost = +parts[i]; }); });
   }
   async function load(force){
     if (!loaded || force) { const r = await api('getFinance', {}, 'GET'); finRaw = r.finance; loaded = true; }
@@ -1467,7 +1469,8 @@ const FinUI = (() => {
     try {
       if (dirty.length) await api('importOffline', { sales: dirty.map(o => ({ id:o.id, ts:o.ts, items:itemsSummary(o.lines), total:o.total, received:o.received ?? o.total,
         change:o.change ?? 0, no:o.no || 0, customer:o.customer || '', status:o.status, completedAt:o.completedAt || '', method:o.method, ref:o.ref || '',
-        subtotal:o.subtotal ?? o.total, discPct:o.discPct || 0, discount:o.discount || 0 })) });
+        subtotal:o.subtotal ?? o.total, discPct:o.discPct || 0, discount:o.discount || 0,
+        lineCosts: o.lines.some(l => l.cost != null) ? o.lines.map(l => l.cost ?? '').join(' | ') : '' })) });
       const r = await api('saveFinance', { finance: financePayload() }); finRaw = r.finance;
       if (dirty.length) await loadReports(); else { build(); refresh(); }
       if (typeof silentMenu === 'function') silentMenu();          // discount / less options reach the cart
